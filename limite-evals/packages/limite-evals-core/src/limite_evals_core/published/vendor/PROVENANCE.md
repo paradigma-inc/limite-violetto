@@ -16,6 +16,19 @@ in `limite_evals_core.protocols` and are checked before a grader is executed.
 | `eth_sri_matharena__src__matharena__parser.py` | `eth-sri/matharena` | `a11194deff8c67a232974a383795e8a2776b4c6f` | `src/matharena/parser.py` | `b3eda3f0a16c171c3a7b1c68c55866463e30007558dd7ea0f36afe29a75f98fe` |
 | `eth_sri_matharena__src__matharena__utils.py` | `eth-sri/matharena` | `a11194deff8c67a232974a383795e8a2776b4c6f` | `src/matharena/utils.py` | `fa7c16f177f41b30140d597e78d0336bac88b9c95234836280444165cff79eaf` |
 | `eth_sri_matharena__src__matharena__grader.py` | `eth-sri/matharena` | `a11194deff8c67a232974a383795e8a2776b4c6f` | `src/matharena/grader.py` | `ea4af7c475416db0eb3c92a8bb322c53537a7952bccad5c029dd384b39435a64` |
+| `eth_sri_matharena__d98156fa__src__matharena__parser.py` | `eth-sri/matharena` | `d98156fa67822629b7554faabeeea5682f4ad0ca` | `src/matharena/parser.py` | `0454fcd3a12b969a21cc31f0cc13af0f170a3941b1c3ecee89aef27b22d86b04` |
+| `eth_sri_matharena__d98156fa__src__matharena__utils.py` | `eth-sri/matharena` | `d98156fa67822629b7554faabeeea5682f4ad0ca` | `src/matharena/utils.py` | `88b234a9872dd246b09354ec4932338c66d618ede299e766d92e4bef341a9907` |
+| `eth_sri_matharena__d98156fa__src__matharena__grader.py` | `eth-sri/matharena` | `d98156fa67822629b7554faabeeea5682f4ad0ca` | `src/matharena/grader.py` | `cdcbee5f9838af3f854c2d70f2176896224908f756392cbe3e690a914b78194a` |
+
+`smallmath-l1` through `smallmath-l6` bind the `d98156fa67` revision of
+`eth-sri/matharena` rather than `a11194deff` (which remains frozen for
+`math-extended`). At `a11194deff`, `parser.check_answers` computes
+`err / max(abs(N(ans1)), abs(N(ans2)))` without guarding `err == 0`, which
+raises `Invalid NaN comparison` and scores every `\boxed{0}` against gold `0`
+as wrong (6 of SmallMath's 600 problems). Upstream fixed both `0 == 0` and
+`OverflowError` handling before `d98156fa67`. `src/matharena/parse_manual.py`
+is byte-identical at both revisions (`8858daf0...`). No public SmallMath
+competition YAML exists in `eth-sri/matharena` at `d98156fa67`.
 
 The MathArena configuration files are data rather than executable
 graders. They are pinned for the same reason: the options passed to the grader

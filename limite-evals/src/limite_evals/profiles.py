@@ -47,6 +47,12 @@ EXEMPLAR_SETS = {
     "beyondaime": "math",
     "apex-shortlist": "math",
     "hmmt26": "math",
+    "smallmath-l1": "math",
+    "smallmath-l2": "math",
+    "smallmath-l3": "math",
+    "smallmath-l4": "math",
+    "smallmath-l5": "math",
+    "smallmath-l6": "math",
 }
 
 #: Temperature is greater than zero because avg@k at temperature zero draws the

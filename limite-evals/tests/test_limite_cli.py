@@ -29,7 +29,7 @@ def test_cli_has_no_manual_profile_or_exporter_options() -> None:
 
 
 def test_only_math_extended_is_launchable() -> None:
-    assert tuple(suites.SUITES) == ("math-extended",)
+    assert tuple(suites.SUITES) == ("math-extended", "smallmath")
     with pytest.raises(ValueError, match="unknown suite"):
         suites.resolve("unknown-suite")
 

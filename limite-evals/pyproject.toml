@@ -121,6 +121,9 @@ line-length = 110
 force-exclude = true
 extend-exclude = [
     "packages/limite-evals-core/src/limite_evals_core/protocols.py",
+    "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__d98156fa__src__matharena__grader.py",
+    "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__d98156fa__src__matharena__parser.py",
+    "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__d98156fa__src__matharena__utils.py",
     "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__src__matharena__grader.py",
     "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__src__matharena__parse_manual.py",
     "packages/limite-evals-core/src/limite_evals_core/published/vendor/eth_sri_matharena__src__matharena__parser.py",

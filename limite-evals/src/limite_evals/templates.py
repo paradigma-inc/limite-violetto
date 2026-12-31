@@ -58,6 +58,12 @@ KSHOT_TEMPLATES = {
     "beyondaime": "base-kshot-math",
     "apex-shortlist": "base-kshot-math",
     "hmmt26": "base-kshot-math",
+    "smallmath-l1": "base-kshot-math",
+    "smallmath-l2": "base-kshot-math",
+    "smallmath-l3": "base-kshot-math",
+    "smallmath-l4": "base-kshot-math",
+    "smallmath-l5": "base-kshot-math",
+    "smallmath-l6": "base-kshot-math",
 }
 
 #: Which exemplar file each committed k-shot template was built from. Decision 7's

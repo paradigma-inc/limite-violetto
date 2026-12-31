@@ -26,6 +26,7 @@ import random
 from collections import Counter
 from pathlib import Path
 
+from limite_evals import suites
 from limite_evals_core.schema import PROTOCOL_METRICS
 
 RESAMPLES = 2000
@@ -67,6 +68,15 @@ def load(run_dir: Path) -> dict:
                     continue
                 value = float(metric)
             per_problem.setdefault(column, []).append(value)
+    for composite, members in suites.COMPOSITE_TASKSETS.items():
+        if composite not in tasks and all(member in tasks for member in members):
+            combined: dict[int, dict[str, list[float]]] = {}
+            offset = 0
+            for member in members:
+                for problem_index in sorted(tasks[member]):
+                    combined[offset] = tasks[member][problem_index]
+                    offset += 1
+            tasks[composite] = combined
     return {"tasks": tasks, "rows": rows, "source_group_tasks": source_group_tasks}
 
 
@@ -155,6 +165,9 @@ def compare(a: dict, b: dict, task: str, column: str, indices=None) -> dict:
 def efficiency(run: dict, task: str) -> dict:
     """Tokens spent per `exact`-correct rollout, and the rates that qualify it."""
     rows = [row for row in run["rows"] if row["task"] == task]
+    if not rows and task in suites.COMPOSITE_TASKSETS:
+        members = set(suites.COMPOSITE_TASKSETS[task])
+        rows = [row for row in run["rows"] if row["task"] in members]
     if not rows:
         return {}
     correct = sum(bool(row.get("metrics", {}).get("exact")) for row in rows)

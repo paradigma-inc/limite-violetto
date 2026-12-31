@@ -290,7 +290,11 @@ def load_raw_rows(spec: TasksetSpec) -> list[RawRow]:
     else:
         rows = load_dataset(spec.dataset, **kwargs)
 
-    return [dict(row) for row in rows]
+    raw_rows = [dict(row) for row in rows]
+    if spec.row_filter is not None:
+        field, expected = spec.row_filter
+        raw_rows = [row for row in raw_rows if row[field] == expected]
+    return raw_rows
 
 
 def render_row(

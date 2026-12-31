@@ -11,7 +11,7 @@ from limite_evals import tasksets
 from limite_evals.checkpoint import ProblemIdentity, TaskContract, text_sha256
 from limite_evals.checkpoint_schema import CheckpointMetadata, first_difference
 from limite_evals.profiles import Profile
-from limite_evals.suites import TasksetSpec
+from limite_evals.suites import COMPOSITE_TASKSETS, TasksetSpec
 from limite_evals.templates import Rendering
 from limite_evals_core.protocols import TasksetProtocols, Unavailable
 from limite_evals_core.schema import PROTOCOL_METRICS, RunManifest, RunSummary
@@ -154,15 +154,37 @@ def validate_summary_manifest(summary: RunSummary, metadata: CheckpointMetadata)
         raise ValueError(f"terminal summary contract mismatch: {difference}")
     if summary.manifest.run_id != metadata.attempt_id:
         raise ValueError("terminal summary attempt identity mismatch")
-    if [task.task for task in summary.tasks] != [task.name for task in metadata.tasks]:
+    base_tasks = [task for task in summary.tasks if task.task not in COMPOSITE_TASKSETS]
+    composite_tasks = {task.task: task for task in summary.tasks if task.task in COMPOSITE_TASKSETS}
+    if [task.task for task in base_tasks] != [task.name for task in metadata.tasks]:
         raise ValueError("terminal summary task order/coverage mismatch")
-    for task, declared in zip(summary.tasks, metadata.tasks, strict=True):
+    declared_by_name = {task.name: task for task in metadata.tasks}
+    for task, declared in zip(base_tasks, metadata.tasks, strict=True):
         expected_metrics = metadata.contract["tasksets"][declared.name]["metric_set"]
         if task.metric_set.model_dump(mode="json") != expected_metrics:
             raise ValueError(f"terminal summary metric-set mismatch: {task.task}")
         if summary.manifest.scorer_version != declared.scorer_version:
             raise ValueError(f"terminal summary scorer-version mismatch: {task.task}")
         if task.problems != len(declared.problems) or task.group_size != declared.group_size:
+            raise ValueError(f"terminal summary sample coverage mismatch: {task.task}")
+    expected_composites = [
+        name
+        for name, members in COMPOSITE_TASKSETS.items()
+        if all(member in declared_by_name for member in members)
+    ]
+    if list(composite_tasks) != expected_composites:
+        raise ValueError("terminal summary composite task coverage mismatch")
+    for name in expected_composites:
+        task = composite_tasks[name]
+        members = [declared_by_name[member] for member in COMPOSITE_TASKSETS[name]]
+        expected_metrics = metadata.contract["tasksets"][members[0].name]["metric_set"]
+        if task.metric_set.model_dump(mode="json") != expected_metrics:
+            raise ValueError(f"terminal summary metric-set mismatch: {task.task}")
+        if any(summary.manifest.scorer_version != member.scorer_version for member in members):
+            raise ValueError(f"terminal summary scorer-version mismatch: {task.task}")
+        expected_problems = sum(len(member.problems) for member in members)
+        expected_group_size = max(member.group_size for member in members)
+        if task.problems != expected_problems or task.group_size != expected_group_size:
             raise ValueError(f"terminal summary sample coverage mismatch: {task.task}")
     expected_k = ",".join(
         f"{task.task}={'+'.join(map(str, task.metric_set.pass_at_k))}"

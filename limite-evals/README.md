@@ -9,11 +9,22 @@ weights.
 ### Suites
 
 - `math-extended`
+- `smallmath`
 
 `math-extended` contains AIME 2024/2025/2026, MATH-500, GSM8K, HMMT February
 2025/2026, OlympiadBench, BeyondAIME, and Apex Shortlist. The suite reports all
 available scoring views: published `exact`, pinned `reference`, `lenient`,
 `permissive`, format, truncation, and comparison-timeout diagnostics.
+
+`smallmath` contains MathArena's 600-problem SmallMath benchmark partitioned
+into six 100-problem difficulty tasksets (`smallmath-l1` through `smallmath-l6`,
+2 rollouts per problem). Running the full suite evaluates all 600 problems once
+and reports both per-level and overall (`smallmath`) summaries with the same
+scoring views (`exact`, `reference`, `lenient`, `permissive`, `format_ok`,
+`truncated`, `pass@1`, `pass@2`, `pass^2`). Because `eth-sri/matharena` does not
+publish a SmallMath competition YAML, the prompt and `strict_parsing: false`
+grader setting are recovered from `MathArena/smallmath_outputs` and marked as
+unconfirmed by MathArena.
 
 ### Rendering profiles
 
@@ -33,8 +44,9 @@ Hybrid checkpoints use the compatibility package under
 ## Scope boundaries
 
 The evaluator accepts only allowlisted immutable Hugging Face checkpoints, the
-`math-extended` suite, and the `chat` and `base-kshot` profiles. It does not
-export trainer checkpoints or include scheduler-specific launchers.
+`math-extended` and `smallmath` suites, and the `chat` and `base-kshot`
+profiles. It does not export trainer checkpoints or include scheduler-specific
+launchers.
 
 Cluster orchestration is deliberately outside the evaluator. A caller can run
 the evaluator on one GPU, several GPUs, or under any scheduler without importing

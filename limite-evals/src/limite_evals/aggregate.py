@@ -73,7 +73,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
-from limite_evals import taxonomy
+from limite_evals import suites, taxonomy
 from limite_evals_core.answer_scoring import validate_answer_scorer_records
 from limite_evals_core.protocols import PROTOCOLS, RELAXATION_FALLBACK_BASE, TasksetProtocols
 from limite_evals_core.protocols import Unavailable as UnavailableGrader
@@ -697,6 +697,7 @@ def summarize(
         validate_answer_scorer_records(manifest.pins, sample.task, sample.protocols)
     declared = metric_sets or {}
     formats = answer_formats or {}
+    split = by_taskset(samples)
     tasks = [
         summarize_task(
             task,
@@ -707,14 +708,81 @@ def summarize(
             seed=seed,
             truncation_policy=manifest.truncation_policy,
         )
-        for task, task_samples in by_taskset(samples).items()
+        for task, task_samples in split.items()
     ]
+    tasks.extend(
+        _composite_tasks(
+            split,
+            declared=declared,
+            formats=formats,
+            resamples=resamples,
+            seed=seed,
+            truncation_policy=manifest.truncation_policy,
+        )
+    )
     return RunSummary(
         manifest=manifest.model_copy(
             update={"scorer_version": SCORER_VERSION, "pass_at_k": _declared_k(tasks)}
         ),
         tasks=tasks,
     )
+
+
+def _composite_tasks(
+    split: Mapping[str, Sequence[SampleResult]],
+    *,
+    declared: Mapping[str, MetricSet],
+    formats: Mapping[str, str | None],
+    resamples: int,
+    seed: int,
+    truncation_policy: TruncationPolicy,
+) -> list[TaskSummary]:
+    """Synthesize overall summaries when every member of a composite taskset ran."""
+    composites: list[TaskSummary] = []
+    for composite, members in suites.COMPOSITE_TASKSETS.items():
+        if composite in split or not all(member in split for member in members):
+            continue
+        combined: list[SampleResult] = []
+        offset = 0
+        for member in members:
+            member_samples = split[member]
+            problem_ids = sorted({sample.problem_index for sample in member_samples})
+            remap = {pid: offset + index for index, pid in enumerate(problem_ids)}
+            combined.extend(
+                sample.model_copy(
+                    update={"task": composite, "problem_index": remap[sample.problem_index]}
+                )
+                for sample in member_samples
+            )
+            offset += len(problem_ids)
+        first_metric = declared.get(members[0], LADDER)
+        metric_set = (
+            declared[composite]
+            if composite in declared
+            else first_metric
+            if all(declared.get(member, LADDER) == first_metric for member in members)
+            else LADDER
+        )
+        first_format = formats.get(members[0])
+        answer_format = (
+            formats[composite]
+            if composite in formats
+            else first_format
+            if all(formats.get(member) == first_format for member in members)
+            else None
+        )
+        composites.append(
+            summarize_task(
+                composite,
+                combined,
+                metric_set=metric_set,
+                answer_format=answer_format,
+                resamples=resamples,
+                seed=seed,
+                truncation_policy=truncation_policy,
+            )
+        )
+    return composites
 
 
 def _declared_k(tasks: Sequence[TaskSummary]) -> str:

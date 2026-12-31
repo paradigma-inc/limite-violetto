@@ -11,7 +11,7 @@ The evaluator is split into three layers:
 
 The public evaluation surface is deliberately small:
 
-- suite: `math-extended`;
+- suites: `math-extended`, `smallmath`;
 - profiles: checkpoint-selected `chat` or `base-kshot`;
 - scoring lane: the complete mathematical answer-protocol set.
 

@@ -287,7 +287,12 @@ def write_run(
     write_ladder_plot(run_dir / "plots" / "ladder.png", summary)
     validated = RunSummary.model_validate_json(summary.model_dump_json())
     atomic_json(run_dir / "metrics" / "summary.json", validated.model_dump(mode="json"), sort_keys=False)
-    write_status(run_dir, completed=[task.task for task in summary.tasks], pending=[], complete=True)
+    write_status(
+        run_dir,
+        completed=[task.task for task in summary.tasks if task.task not in suites.COMPOSITE_TASKSETS],
+        pending=[],
+        complete=True,
+    )
     return run_dir
 
 
@@ -1084,6 +1089,11 @@ def _spec(suite: str, task: str) -> suites.TasksetSpec | None:
     try:
         return suites.taskset(suite, task)
     except ValueError:
+        if task in suites.COMPOSITE_TASKSETS:
+            try:
+                return suites.taskset(suite, suites.COMPOSITE_TASKSETS[task][0])
+            except ValueError:
+                return None
         return None
 
 

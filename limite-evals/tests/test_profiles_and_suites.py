@@ -30,7 +30,7 @@ RENDERED_TASKSET_PROMPTS = {
 
 
 def test_math_extended_is_the_public_suite() -> None:
-    assert tuple(suites.SUITES) == ("math-extended",)
+    assert tuple(suites.SUITES) == ("math-extended", "smallmath")
     assert tuple(spec.name for spec in suites.resolve("math-extended")) == MATH_TASKSETS
 
 
