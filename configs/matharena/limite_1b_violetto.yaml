@@ -1,0 +1,17 @@
+model: paradigma-inc/limite-1b-violetto
+api: custom
+base_url: http://localhost:8000/v1
+max_tokens: 126976
+temperature: 0.6
+top_p: 0.95
+concurrent_requests: 64
+read_cost: 0.0
+write_cost: 0.0
+human_readable_id: Limite-1B-Violetto
+date: "2026-09-18"
+other_params:
+  open: true
+  creator: Paradigma
+  parameters: 1.0
+  active_parameters: 1.0
+  huggingface_id: paradigma-inc/limite-1b-violetto
