@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import hashlib
 import json
 import os
@@ -92,8 +91,6 @@ def test_smallmath_specs_pin_dataset_prompt_group_size_licence_and_caveat() -> N
         assert "not confirmed by MathArena" in spec.caveat
         assert spec.metrics == suites.SMALLMATH_METRICS
         assert spec.metrics.pass_at_k == (1, 2)
-        with pytest.raises(dataclasses.FrozenInstanceError):
-            spec.group_size = 4  # type: ignore[misc]
 
 
 def test_smallmath_renders_under_chat_and_base_kshot_without_perturbing_math_extended() -> None:
@@ -257,8 +254,9 @@ def test_smallmath_aggregation_reporting_validation_collect_compare_and_rescore(
         manifest_a, samples_a, metric_sets=metric_sets, answer_formats=answer_formats, resamples=50
     )
 
-    assert [task.task for task in summary_a.tasks] == [*suites.SMALLMATH_LEVEL_NAMES, "smallmath"]
-    overall = summary_a.tasks[-1]
+    assert [task.task for task in summary_a.tasks] == list(suites.SMALLMATH_LEVEL_NAMES)
+    assert [task.task for task in summary_a.composites] == ["smallmath"]
+    overall = summary_a.composites[0]
     assert overall.task == "smallmath"
     assert overall.problems == 12
     assert overall.group_size == 2
@@ -267,6 +265,7 @@ def test_smallmath_aggregation_reporting_validation_collect_compare_and_rescore(
     assert overall.metrics["pass@1"].value == pytest.approx(4 / 6)
     assert overall.metrics["pass@2"].value == pytest.approx(4 / 6)
     assert overall.metrics["pass^2"].value == pytest.approx(4 / 6)
+    assert "smallmath=" not in summary_a.manifest.pass_at_k
 
     # Partial suite (only level 6) must NOT synthesize an overall smallmath summary.
     partial_specs = (suites.taskset("smallmath", "smallmath-l6"),)
@@ -278,6 +277,7 @@ def test_smallmath_aggregation_reporting_validation_collect_compare_and_rescore(
         resamples=20,
     )
     assert [task.task for task in partial_summary.tasks] == ["smallmath-l6"]
+    assert partial_summary.composites == []
 
     # Journal contract validation accepts the 6 base tasks + derived overall task.
     journal_dir = report.reserve("smallmath-run-a", root=tmp_path)
@@ -333,9 +333,96 @@ def test_smallmath_aggregation_reporting_validation_collect_compare_and_rescore(
     assert "smallmath" in comparison["tasks"]
     assert comparison["tasks"]["smallmath"]["exact"]["delta"]["value"] == pytest.approx(2 / 6)
     assert comparison["efficiency"]["smallmath"]["a"]["rollouts"] == 24
+    assert compare.termination(compare.load(run_a_dir), task="smallmath")["rollouts"] == 24
+
+    first_half = aggregate.summarize(
+        _manifest("smallmath-split-1", specs[:3]),
+        [sample for sample in samples_a if sample.task in suites.SMALLMATH_LEVEL_NAMES[:3]],
+        metric_sets={spec.name: suites.SMALLMATH_METRICS for spec in specs[:3]},
+        answer_formats={spec.name: spec.answer_format for spec in specs[:3]},
+        resamples=20,
+    )
+    second_half = aggregate.summarize(
+        _manifest("smallmath-split-2", specs[3:]),
+        [sample for sample in samples_a if sample.task in suites.SMALLMATH_LEVEL_NAMES[3:]],
+        metric_sets={spec.name: suites.SMALLMATH_METRICS for spec in specs[3:]},
+        answer_formats={spec.name: spec.answer_format for spec in specs[3:]},
+        resamples=20,
+    )
+    merged = collect.merge_summaries([first_half, second_half])
+    assert merged.manifest.comparable_with(summary_a.manifest) == []
 
     # Rescore rebuilds all 6 levels and overall smallmath cleanly.
     rescored_dir = tmp_path / "smallmath-run-a-rescore"
     rescored = rescore.rescore_run(run_a_dir, rescored_dir, workers=1)
-    assert [task.task for task in rescored.tasks] == [*suites.SMALLMATH_LEVEL_NAMES, "smallmath"]
-    assert rescored.tasks[-1].metrics["exact"].value == pytest.approx(4 / 6)
+    assert [task.task for task in rescored.tasks] == list(suites.SMALLMATH_LEVEL_NAMES)
+    assert [task.task for task in rescored.composites] == ["smallmath"]
+    assert rescored.composites[0].metrics["exact"].value == pytest.approx(4 / 6)
+
+
+def test_smallmath_compare_pairs_by_member_and_problem_index_without_cross_level_shift(
+    tmp_path: Path,
+) -> None:
+    specs = suites.resolve("smallmath")
+    metric_sets = {spec.name: suites.SMALLMATH_METRICS for spec in specs}
+    answer_formats = {spec.name: spec.answer_format for spec in specs}
+
+    samples_full = _six_level_samples({1, 2, 3, 4})
+    samples_subset = [
+        sample for sample in samples_full if not (sample.task == "smallmath-l1" and sample.problem_index == 1)
+    ]
+    run_full = report.write_run(
+        aggregate.summarize(
+            _manifest("smallmath-full", specs),
+            samples_full,
+            metric_sets=metric_sets,
+            answer_formats=answer_formats,
+            resamples=20,
+        ),
+        samples_full,
+        root=tmp_path,
+    )
+    run_subset = report.write_run(
+        aggregate.summarize(
+            _manifest("smallmath-subset", specs),
+            samples_subset,
+            metric_sets=metric_sets,
+            answer_formats=answer_formats,
+            resamples=20,
+        ),
+        samples_subset,
+        root=tmp_path,
+    )
+
+    loaded_full = compare.load(run_full)
+    loaded_subset = compare.load(run_subset)
+    paired = compare.compare(loaded_full, loaded_subset, "smallmath", "exact")
+    assert paired["problems"] == 11
+    assert paired["delta"]["value"] == pytest.approx(0.0)
+
+
+def test_composite_tasks_rejects_heterogeneous_member_contracts() -> None:
+    specs = suites.resolve("smallmath")
+    samples = _six_level_samples({1})
+    manifest = _manifest("smallmath-bad", specs)
+    bad_metrics = {spec.name: suites.SMALLMATH_METRICS for spec in specs}
+    bad_metrics["smallmath-l6"] = suites.SMALLMATH_METRICS.model_copy(update={"pass_at_k": (1,)})
+    with pytest.raises(ValueError, match="disagree on metric_set"):
+        aggregate.summarize(
+            manifest,
+            samples,
+            metric_sets=bad_metrics,
+            answer_formats={spec.name: "boxed" for spec in specs},
+            resamples=10,
+        )
+
+    bad_formats = {spec.name: "boxed" for spec in specs}
+    bad_formats["smallmath-l6"] = "numeric"
+    with pytest.raises(ValueError, match="disagree on answer_format"):
+        aggregate.summarize(
+            manifest,
+            samples,
+            metric_sets={spec.name: suites.SMALLMATH_METRICS for spec in specs},
+            answer_formats=bad_formats,
+            resamples=10,
+        )

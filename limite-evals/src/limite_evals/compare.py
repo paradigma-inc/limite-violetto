@@ -70,12 +70,10 @@ def load(run_dir: Path) -> dict:
             per_problem.setdefault(column, []).append(value)
     for composite, members in suites.COMPOSITE_TASKSETS.items():
         if composite not in tasks and all(member in tasks for member in members):
-            combined: dict[int, dict[str, list[float]]] = {}
-            offset = 0
+            combined: dict[tuple[str, int], dict[str, list[float]]] = {}
             for member in members:
-                for problem_index in sorted(tasks[member]):
-                    combined[offset] = tasks[member][problem_index]
-                    offset += 1
+                for problem_index, values in tasks[member].items():
+                    combined[(member, problem_index)] = values
             tasks[composite] = combined
     return {"tasks": tasks, "rows": rows, "source_group_tasks": source_group_tasks}
 
@@ -162,12 +160,19 @@ def compare(a: dict, b: dict, task: str, column: str, indices=None) -> dict:
     }
 
 
-def efficiency(run: dict, task: str) -> dict:
-    """Tokens spent per `exact`-correct rollout, and the rates that qualify it."""
+def _rows_for_task(run: dict, task: str | None) -> list[dict]:
+    if task is None:
+        return list(run["rows"])
     rows = [row for row in run["rows"] if row["task"] == task]
     if not rows and task in suites.COMPOSITE_TASKSETS:
         members = set(suites.COMPOSITE_TASKSETS[task])
         rows = [row for row in run["rows"] if row["task"] in members]
+    return rows
+
+
+def efficiency(run: dict, task: str) -> dict:
+    """Tokens spent per `exact`-correct rollout, and the rates that qualify it."""
+    rows = _rows_for_task(run, task)
     if not rows:
         return {}
     correct = sum(bool(row.get("metrics", {}).get("exact")) for row in rows)
@@ -184,7 +189,7 @@ def efficiency(run: dict, task: str) -> dict:
 
 def termination(run: dict, task: str | None = None) -> dict:
     """How the completions ended, plus the think-block discipline where one exists."""
-    rows = [row for row in run["rows"] if task is None or row["task"] == task]
+    rows = _rows_for_task(run, task)
     if not rows:
         return {}
     return {

@@ -54,26 +54,9 @@ BEYONDAIME_PROMPT_REVISION = "limite-evals:beyondaime-math500-boxed-v1"
 # confirmed by MathArena.
 SMALLMATH_INSTRUCTION = "Solve the following problem. Put your answer in \\boxed{}.\n\n"
 SMALLMATH_PROMPT_REVISION = "limite-evals:smallmath-recovered-from-outputs-v1"
-SMALLMATH_DATASET = "MathArena/smallmath"
-SMALLMATH_REVISION = "bac2249b870933b3719bb3cc8b947458afbfe0d9"
-SMALLMATH_GROUP_SIZE = 2
-SMALLMATH_CAVEAT = (
-    "No SmallMath competition config is published in eth-sri/matharena (checked through "
-    "d98156fa67). The prompt ('Solve the following problem. Put your answer in \\boxed{}.'), "
-    "strict_parsing=false grader flag, and 2 attempts per problem were recovered from "
-    "MathArena/smallmath_outputs (34548c19b4d967eb2cf0f881896cdc582ac91445) and are not "
-    "confirmed by MathArena. SmallMath also includes rephrased problems from 2026 "
-    "competitions such as AIME 2026 and HMMT February 2026."
-)
 
-SMALLMATH_METRICS = MetricSet(
-    name="smallmath-protocols",
-    metrics=PROTOCOL_METRICS.metrics,
-    correctness=PROTOCOL_METRICS.correctness,
-    requires_answer_region=PROTOCOL_METRICS.requires_answer_region,
-    pass_at_k=(1, 2),
-    row_label=PROTOCOL_METRICS.row_label,
-    note=PROTOCOL_METRICS.note,
+SMALLMATH_METRICS = PROTOCOL_METRICS.model_copy(
+    update={"name": "smallmath-protocols", "pass_at_k": (1, 2)}
 )
 
 GSM8K_BOXED_METRICS = MetricSet(
@@ -580,16 +563,23 @@ SMALLMATH: tuple[TasksetSpec, ...] = tuple(
     TasksetSpec(
         name=f"smallmath-l{level}",
         verifiers_id=f"smallmath-l{level}-v1",
-        dataset=SMALLMATH_DATASET,
+        dataset="MathArena/smallmath",
         split="train",
-        revision=SMALLMATH_REVISION,
-        group_size=SMALLMATH_GROUP_SIZE,
+        revision="bac2249b870933b3719bb3cc8b947458afbfe0d9",
+        group_size=2,
         instruction=SMALLMATH_INSTRUCTION,
         instruction_position="prepend",
         answer_format="boxed",
         prompt_revision=SMALLMATH_PROMPT_REVISION,
         licence="cc-by-nc-sa-4.0",
-        caveat=SMALLMATH_CAVEAT,
+        caveat=(
+            "No SmallMath competition config is published in eth-sri/matharena (checked through "
+            "d98156fa67). The prompt ('Solve the following problem. Put your answer in \\boxed{}.'), "
+            "strict_parsing=false grader flag, and 2 attempts per problem were recovered from "
+            "MathArena/smallmath_outputs (34548c19b4d967eb2cf0f881896cdc582ac91445) and are not "
+            "confirmed by MathArena. SmallMath also includes rephrased problems from 2026 "
+            "competitions such as AIME 2026 and HMMT February 2026."
+        ),
         row_filter=("level", level),
         metrics=SMALLMATH_METRICS,
     )

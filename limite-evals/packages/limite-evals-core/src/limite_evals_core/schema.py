@@ -1109,3 +1109,9 @@ class TaskSummary(BaseModel):
 class RunSummary(BaseModel):
     manifest: RunManifest
     tasks: list[TaskSummary]
+    composites: list[TaskSummary] = Field(default_factory=list)
+
+    @property
+    def all_tasks(self) -> list[TaskSummary]:
+        """Executed tasksets followed by any derived composite rollups."""
+        return [*self.tasks, *self.composites]

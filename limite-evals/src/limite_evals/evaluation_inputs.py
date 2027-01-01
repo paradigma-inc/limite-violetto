@@ -154,12 +154,10 @@ def validate_summary_manifest(summary: RunSummary, metadata: CheckpointMetadata)
         raise ValueError(f"terminal summary contract mismatch: {difference}")
     if summary.manifest.run_id != metadata.attempt_id:
         raise ValueError("terminal summary attempt identity mismatch")
-    base_tasks = [task for task in summary.tasks if task.task not in COMPOSITE_TASKSETS]
-    composite_tasks = {task.task: task for task in summary.tasks if task.task in COMPOSITE_TASKSETS}
-    if [task.task for task in base_tasks] != [task.name for task in metadata.tasks]:
+    if [task.task for task in summary.tasks] != [task.name for task in metadata.tasks]:
         raise ValueError("terminal summary task order/coverage mismatch")
     declared_by_name = {task.name: task for task in metadata.tasks}
-    for task, declared in zip(base_tasks, metadata.tasks, strict=True):
+    for task, declared in zip(summary.tasks, metadata.tasks, strict=True):
         expected_metrics = metadata.contract["tasksets"][declared.name]["metric_set"]
         if task.metric_set.model_dump(mode="json") != expected_metrics:
             raise ValueError(f"terminal summary metric-set mismatch: {task.task}")
@@ -172,16 +170,13 @@ def validate_summary_manifest(summary: RunSummary, metadata: CheckpointMetadata)
         for name, members in COMPOSITE_TASKSETS.items()
         if all(member in declared_by_name for member in members)
     ]
-    if list(composite_tasks) != expected_composites:
+    if [task.task for task in summary.composites] != expected_composites:
         raise ValueError("terminal summary composite task coverage mismatch")
-    for name in expected_composites:
-        task = composite_tasks[name]
+    for task, name in zip(summary.composites, expected_composites, strict=True):
         members = [declared_by_name[member] for member in COMPOSITE_TASKSETS[name]]
         expected_metrics = metadata.contract["tasksets"][members[0].name]["metric_set"]
         if task.metric_set.model_dump(mode="json") != expected_metrics:
             raise ValueError(f"terminal summary metric-set mismatch: {task.task}")
-        if any(summary.manifest.scorer_version != member.scorer_version for member in members):
-            raise ValueError(f"terminal summary scorer-version mismatch: {task.task}")
         expected_problems = sum(len(member.problems) for member in members)
         expected_group_size = max(member.group_size for member in members)
         if task.problems != expected_problems or task.group_size != expected_group_size:

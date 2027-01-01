@@ -710,21 +710,20 @@ def summarize(
         )
         for task, task_samples in split.items()
     ]
-    tasks.extend(
-        _composite_tasks(
-            split,
-            declared=declared,
-            formats=formats,
-            resamples=resamples,
-            seed=seed,
-            truncation_policy=manifest.truncation_policy,
-        )
+    composites = _composite_tasks(
+        split,
+        declared=declared,
+        formats=formats,
+        resamples=resamples,
+        seed=seed,
+        truncation_policy=manifest.truncation_policy,
     )
     return RunSummary(
         manifest=manifest.model_copy(
             update={"scorer_version": SCORER_VERSION, "pass_at_k": _declared_k(tasks)}
         ),
         tasks=tasks,
+        composites=composites,
     )
 
 
@@ -742,6 +741,12 @@ def _composite_tasks(
     for composite, members in suites.COMPOSITE_TASKSETS.items():
         if composite in split or not all(member in split for member in members):
             continue
+        metric_set = declared.get(members[0], LADDER)
+        if any(declared.get(member, LADDER) != metric_set for member in members[1:]):
+            raise ValueError(f"composite taskset {composite!r} members disagree on metric_set")
+        answer_format = formats.get(members[0])
+        if any(formats.get(member) != answer_format for member in members[1:]):
+            raise ValueError(f"composite taskset {composite!r} members disagree on answer_format")
         combined: list[SampleResult] = []
         offset = 0
         for member in members:
@@ -755,22 +760,6 @@ def _composite_tasks(
                 for sample in member_samples
             )
             offset += len(problem_ids)
-        first_metric = declared.get(members[0], LADDER)
-        metric_set = (
-            declared[composite]
-            if composite in declared
-            else first_metric
-            if all(declared.get(member, LADDER) == first_metric for member in members)
-            else LADDER
-        )
-        first_format = formats.get(members[0])
-        answer_format = (
-            formats[composite]
-            if composite in formats
-            else first_format
-            if all(formats.get(member) == first_format for member in members)
-            else None
-        )
         composites.append(
             summarize_task(
                 composite,
