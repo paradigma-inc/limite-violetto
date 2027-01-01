@@ -955,6 +955,72 @@ _MATHARENA_SOURCES = (
     ),
 )
 
+_MATHARENA_SMALLMATH_REVISION = "d98156fa67822629b7554faabeeea5682f4ad0ca"
+
+#: MathArena's grader pinned at `d98156fa67` for SmallMath.
+#:
+#: Kept separate from `_MATHARENA_REVISION` (`a11194deff`) so `math-extended`
+#: stays byte-for-byte frozen while SmallMath avoids a verified bug in the older
+#: pin: at `a11194deff`, `parser.check_answers` evaluates
+#: `err / max(abs(N(ans1)), abs(N(ans2)))` without checking `err == 0`, causing
+#: `Invalid NaN comparison` and scoring `\boxed{0}` wrong against gold `0` on
+#: all 6 zero-answer SmallMath problems. Upstream fixed both `0 == 0` and
+#: `OverflowError` handling before `d98156fa67`. `parse_manual.py` is
+#: byte-identical across both revisions and reuses the same vendored file.
+_MATHARENA_SMALLMATH_SOURCES = (
+    PublishedSource(
+        repository="eth-sri/matharena",
+        revision=_MATHARENA_SMALLMATH_REVISION,
+        path="src/matharena/parse_manual.py",
+        sha256="8858daf09f0b8fda2326853874db13fe32d03b506464edcd8f96215db59a3936",
+        vendored="eth_sri_matharena__src__matharena__parse_manual.py",
+    ),
+    PublishedSource(
+        repository="eth-sri/matharena",
+        revision=_MATHARENA_SMALLMATH_REVISION,
+        path="src/matharena/parser.py",
+        sha256="0454fcd3a12b969a21cc31f0cc13af0f170a3941b1c3ecee89aef27b22d86b04",
+        vendored="eth_sri_matharena__d98156fa__src__matharena__parser.py",
+        third_party_imports=("matharena",),
+        required_imports=("sympy", "regex", "loguru"),
+    ),
+    PublishedSource(
+        repository="eth-sri/matharena",
+        revision=_MATHARENA_SMALLMATH_REVISION,
+        path="src/matharena/utils.py",
+        sha256="88b234a9872dd246b09354ec4932338c66d618ede299e766d92e4bef341a9907",
+        vendored="eth_sri_matharena__d98156fa__src__matharena__utils.py",
+        names=("is_conversation_broken",),
+        third_party_imports=("sympy", "loguru"),
+    ),
+    PublishedSource(
+        repository="eth-sri/matharena",
+        revision=_MATHARENA_SMALLMATH_REVISION,
+        path="src/matharena/grader.py",
+        sha256="cdcbee5f9838af3f854c2d70f2176896224908f756392cbe3e690a914b78194a",
+        vendored="eth_sri_matharena__d98156fa__src__matharena__grader.py",
+        third_party_imports=("matharena",),
+        required_imports=("loguru",),
+    ),
+)
+
+#: SmallMath graded with MathArena's `extract_and_grade` (`strict_parsing: false`).
+#:
+#: No SmallMath competition YAML is published in `eth-sri/matharena` at
+#: `d98156fa67`; `strict_parsing: false` is inferred from
+#: `MathArena/smallmath_outputs` (`34548c19b4d967eb2cf0f881896cdc582ac91445`),
+#: where `strict_parsing: false` matched 400/400 sampled published verdicts
+#: (including unboxed bold answers scored correct), vs 384/400 under
+#: `strict_parsing: true`, and 600/600 gold answers self-grade cleanly.
+SMALLMATH_EXACT = PublishedGrader(
+    artefact=(
+        f"eth-sri/matharena@{_MATHARENA_SMALLMATH_REVISION} src/matharena/grader.extract_and_grade "
+        "(strict_parsing: false; inferred from MathArena/smallmath_outputs, no public competition config)"
+    ),
+    sources=_MATHARENA_SMALLMATH_SOURCES,
+    bind=lambda namespace: _bind_matharena(namespace),
+)
+
 #: The grading configuration MathArena ships for each of the two competitions
 #: whose datasets this suite pins. Neither is executed and neither is read by
 #: this module -- see `PublishedConfig` for why -- but both are vendored and
@@ -1205,8 +1271,8 @@ BEYONDAIME_NO_PUBLISHED_GRADER = (
     "protocol, not a benchmark-owned artefact that `exact` could reproduce"
 )
 
-#: Every taskset in `math-extended` and the published grader bound to its
-#: `exact` column. An unavailable entry carries the reason reports display.
+#: Every declared taskset and the published grader bound to its `exact` column.
+#: An unavailable entry carries the reason reports display.
 TASKSET_EXACT: dict[str, PublishedGrader | Unavailable] = {
     "math500": MATH500_EXACT,
     "gsm8k": Unavailable(GSM8K_PUBLISHED_GRADER_INCOMPATIBLE_WITH_BOXED),
@@ -1218,6 +1284,12 @@ TASKSET_EXACT: dict[str, PublishedGrader | Unavailable] = {
     "apex-shortlist": APEX_SHORTLIST_EXACT,
     "olympiadbench": OLYMPIADBENCH_EXACT,
     "beyondaime": Unavailable(BEYONDAIME_NO_PUBLISHED_GRADER),
+    "smallmath-l1": SMALLMATH_EXACT,
+    "smallmath-l2": SMALLMATH_EXACT,
+    "smallmath-l3": SMALLMATH_EXACT,
+    "smallmath-l4": SMALLMATH_EXACT,
+    "smallmath-l5": SMALLMATH_EXACT,
+    "smallmath-l6": SMALLMATH_EXACT,
 }
 
 

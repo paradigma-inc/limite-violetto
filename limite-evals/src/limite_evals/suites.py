@@ -47,6 +47,17 @@ GSM8K_PROMPT_REVISION = "limite-evals:gsm8k-math500-boxed-v1"
 # Semantic identity for BeyondAIME's Limite-owned prompt contract. The bytes are
 # the existing `MATH500_INSTRUCTION`; the revision records that local choice.
 BEYONDAIME_PROMPT_REVISION = "limite-evals:beyondaime-math500-boxed-v1"
+# Recovered from `MathArena/smallmath_outputs` (`34548c19b4d967eb2cf0f881896cdc582ac91445`),
+# where every sampled `user_message` across all 32 model configurations prepends
+# this exact line with no system prompt. No SmallMath competition config is
+# published in `eth-sri/matharena` at `d98156fa67`, so this prompt is NOT
+# confirmed by MathArena.
+SMALLMATH_INSTRUCTION = "Solve the following problem. Put your answer in \\boxed{}.\n\n"
+SMALLMATH_PROMPT_REVISION = "limite-evals:smallmath-recovered-from-outputs-v1"
+
+SMALLMATH_METRICS = PROTOCOL_METRICS.model_copy(
+    update={"name": "smallmath-protocols", "pass_at_k": (1, 2)}
+)
 
 GSM8K_BOXED_METRICS = MetricSet(
     name="gsm8k-boxed",
@@ -278,6 +289,10 @@ class TasksetSpec:
     #: property of the measurement instead of a footnote to it.
     caveat: str | None = None
     problem_field: str | None = None
+    #: Optional `(column, value)` equality filter applied to raw dataset rows
+    #: in dataset order, used to partition a multi-level benchmark such as
+    #: SmallMath into per-level tasksets without duplicating inference.
+    row_filter: tuple[str, Any] | None = None
     #: What this taskset reports. `None` means the five-rung ladder, which is what
     #: every taskset scored by a verifier reports and why the field is not
     #: repeated on the four standard specs.
@@ -538,8 +553,49 @@ MATH_EXTENDED_ADDITIONS = (
 #: the extended composition below is part of the public suite registry.
 MATH_EXTENDED = MATH_STANDARD + MATH_EXTENDED_ADDITIONS
 
+#: SmallMath's six difficulty levels (100 integer-answer 2026 competition
+#: problems each, 600 total) as a separate suite so `math-extended` stays
+#: untouched. Running the full suite evaluates all 600 problems once (2 rollouts
+#: each) and `aggregate.summarize` derives the 600-problem overall `smallmath`
+#: summary alongside the six per-level summaries.
+SMALLMATH_LEVEL_NAMES: tuple[str, ...] = tuple(f"smallmath-l{level}" for level in range(1, 7))
+SMALLMATH: tuple[TasksetSpec, ...] = tuple(
+    TasksetSpec(
+        name=f"smallmath-l{level}",
+        verifiers_id=f"smallmath-l{level}-v1",
+        dataset="MathArena/smallmath",
+        split="train",
+        revision="bac2249b870933b3719bb3cc8b947458afbfe0d9",
+        group_size=2,
+        instruction=SMALLMATH_INSTRUCTION,
+        instruction_position="prepend",
+        answer_format="boxed",
+        prompt_revision=SMALLMATH_PROMPT_REVISION,
+        licence="cc-by-nc-sa-4.0",
+        caveat=(
+            "No SmallMath competition config is published in eth-sri/matharena (checked through "
+            "d98156fa67). The prompt ('Solve the following problem. Put your answer in \\boxed{}.'), "
+            "strict_parsing=false grader flag, and 2 attempts per problem were recovered from "
+            "MathArena/smallmath_outputs (34548c19b4d967eb2cf0f881896cdc582ac91445) and are not "
+            "confirmed by MathArena. SmallMath also includes rephrased problems from 2026 "
+            "competitions such as AIME 2026 and HMMT February 2026."
+        ),
+        row_filter=("level", level),
+        metrics=SMALLMATH_METRICS,
+    )
+    for level in range(1, 7)
+)
+
+#: Derived overall summaries synthesized from their complete member tasksets
+#: during aggregation, so overall and per-level scores share the exact same
+#: completions without running inference twice.
+COMPOSITE_TASKSETS: dict[str, tuple[str, ...]] = {
+    "smallmath": SMALLMATH_LEVEL_NAMES,
+}
+
 SUITES = {
     "math-extended": MATH_EXTENDED,
+    "smallmath": SMALLMATH,
 }
 
 

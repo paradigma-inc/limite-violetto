@@ -311,7 +311,7 @@ def run_entry(run_dir: Path, summary: RunSummary, complete: bool) -> dict:
                 # and is filtered out of it the same way.
                 "metrics": metric_entries(task) | k_entries(task),
             }
-            for task in summary.tasks
+            for task in summary.all_tasks
         ],
     }
 
@@ -451,7 +451,9 @@ def merge_summaries(summaries: Sequence[RunSummary]) -> RunSummary:
         }
     )
     return RunSummary(
-        manifest=merged, tasks=[task for summary in summaries for task in summary.tasks]
+        manifest=merged,
+        tasks=[task for summary in summaries for task in summary.tasks],
+        composites=[task for summary in summaries for task in summary.composites],
     )
 
 

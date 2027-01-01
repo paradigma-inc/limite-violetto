@@ -19,6 +19,12 @@ RETAINED_TASKSETS = {
     "apex-shortlist",
     "olympiadbench",
     "beyondaime",
+    "smallmath-l1",
+    "smallmath-l2",
+    "smallmath-l3",
+    "smallmath-l4",
+    "smallmath-l5",
+    "smallmath-l6",
 }
 
 
@@ -49,5 +55,11 @@ def test_retained_math_suite_has_bound_and_explicitly_unavailable_exact_columns(
         "hmmt26",
         "apex-shortlist",
         "olympiadbench",
+        "smallmath-l1",
+        "smallmath-l2",
+        "smallmath-l3",
+        "smallmath-l4",
+        "smallmath-l5",
+        "smallmath-l6",
     }
     assert {"gsm8k", "aime24", "beyondaime"}.isdisjoint(bound)

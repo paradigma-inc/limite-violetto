@@ -168,6 +168,16 @@ uv run --locked limite-eval paradigma-inc/limite-1b-violetto \
   --run-id violetto-math-extended
 ```
 
+Run the separate pinned `smallmath` suite (600 integer-answer 2026 competition
+problems across six levels of 100, 2 rollouts per problem, reporting per-level
+`smallmath-l1`..`smallmath-l6` and overall `smallmath` scores):
+
+```bash
+uv run --locked limite-eval paradigma-inc/limite-1b-violetto \
+  --suite smallmath \
+  --run-id violetto-smallmath
+```
+
 `--run-id` is an optional user-chosen label for the output directory. Omit it
 to generate a timestamped id automatically. Every run writes to a new directory
 and never overwrites an existing one.
@@ -180,6 +190,43 @@ checkpoint allowlist selects `posttrain`/`chat` for Violetto and
 engine details, scores, and diagnostics are recorded with the run. See the
 [evaluator README](limite-evals/README.md) and `uv run limite-eval --help` for
 the complete contract and option reference.
+
+### Running Violetto with MathArena
+
+This repository ships a ready-to-use [MathArena](https://github.com/eth-sri/matharena)
+model configuration at
+[`configs/matharena/limite_1b_violetto.yaml`](configs/matharena/limite_1b_violetto.yaml).
+It targets the local OpenAI-compatible vLLM endpoint with Violetto's recommended
+sampling settings (`temperature=0.6`, `top_p=0.95`) and native completion budget
+(`max_tokens=126976`, leaving 4,096 tokens for the prompt within the 131,072-token
+context).
+
+1. Start the Limite vLLM server from this repository on a Linux x86-64 NVIDIA GPU host:
+
+```bash
+VLLM_PLUGINS=limite uv run --locked vllm serve paradigma-inc/limite-1b-violetto \
+  --port 8000 \
+  --max-model-len 131072 \
+  --gpu-memory-utilization 0.9
+```
+
+2. Copy [`configs/matharena/limite_1b_violetto.yaml`](configs/matharena/limite_1b_violetto.yaml)
+into a checkout of `eth-sri/matharena` (for example as
+`configs/models/paradigma/limite_1b_violetto.yaml`) and run MathArena's CLI
+against the local server:
+
+```bash
+uv run python scripts/run.py \
+  --comp <competition-config> \
+  --models paradigma/limite_1b_violetto \
+  --n 2
+```
+
+Adjust `base_url` if serving on another host or port, add `api_key_env: VLLM_API_KEY`
+if vLLM is started with `--api-key`, and pass `--n 2` for SmallMath (or `--n 4`
+for standard MathArena competitions). Do not enable `--reasoning-parser` on the
+vLLM server so raw `<think>...</think>` blocks and final `\boxed{}` answers stay
+in `message.content`.
 
 ## About the model
 

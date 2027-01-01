@@ -287,7 +287,12 @@ def write_run(
     write_ladder_plot(run_dir / "plots" / "ladder.png", summary)
     validated = RunSummary.model_validate_json(summary.model_dump_json())
     atomic_json(run_dir / "metrics" / "summary.json", validated.model_dump(mode="json"), sort_keys=False)
-    write_status(run_dir, completed=[task.task for task in summary.tasks], pending=[], complete=True)
+    write_status(
+        run_dir,
+        completed=[task.task for task in summary.tasks],
+        pending=[],
+        complete=True,
+    )
     return run_dir
 
 
@@ -318,7 +323,7 @@ def ladder_figure(summary: RunSummary) -> Figure:
     the number the report leads with, and a set of whiskers on every bar would
     bury the metric-to-metric steps the chart exists to show.
     """
-    tasks = summary.tasks
+    tasks = summary.all_tasks
     metrics = _plotted_metrics(summary)
     colours = _colours(metrics)
     fig, ax = plt.subplots(figsize=(max(7.0, 2.5 + 1.7 * len(tasks)), 4.6), facecolor=WHITE)
@@ -421,7 +426,7 @@ def _plotted_metrics(summary: RunSummary) -> list[str]:
     slot, rather than a zero, which would read as a measured nought.
     """
     order: dict[str, None] = {}
-    for task in summary.tasks:
+    for task in summary.all_tasks:
         order.update(dict.fromkeys(task.metric_set.metrics))
     return list(order)
 
@@ -456,19 +461,20 @@ def _headline_note(summary: RunSummary) -> str:
     not, and a caption asserting the headline for all of them would be false of
     some. Naming the shortfall is the honest caption.
     """
-    if not summary.tasks:
+    tasks = summary.all_tasks
+    if not tasks:
         return "the headline"
-    headlines = {task.metric_set.headline for task in summary.tasks}
+    headlines = {task.metric_set.headline for task in tasks}
     if len(headlines) == 1:
-        headline = summary.tasks[0].metric_set.headline
-        missing = [task.task for task in summary.tasks if headline not in task.metrics]
+        headline = tasks[0].metric_set.headline
+        missing = [task.task for task in tasks if headline not in task.metrics]
         if not missing:
             return f"{headline} is the headline"
         return f"{headline} is the headline, and is unavailable for {', '.join(missing)}"
 
     missing = [
         f"{task.task} ({task.metric_set.headline})"
-        for task in summary.tasks
+        for task in tasks
         if task.metric_set.headline not in task.metrics
     ]
     note = "each taskset's first declared metric is its headline"
@@ -526,7 +532,7 @@ def render_markdown(summary: RunSummary) -> str:
         lines += [note, ""]
     if truncation := _truncation_note(summary):
         lines += [truncation, ""]
-    for task in summary.tasks:
+    for task in summary.all_tasks:
         lines += _task_section(task, manifest)
     lines += _comparability_section(manifest)
     return "\n".join(lines) + "\n"
@@ -541,7 +547,7 @@ def _metric_notes(summary: RunSummary) -> list[str]:
     sentence that would be true of neither.
     """
     notes: dict[str, str] = {}
-    for task in summary.tasks:
+    for task in summary.all_tasks:
         notes.setdefault(task.metric_set.name, task.metric_set.note)
     return [note for note in notes.values() if note]
 
@@ -563,7 +569,7 @@ def _truncation_note(summary: RunSummary) -> str:
     resolved it differently must not compare equal even where one of them never
     exercised it.
     """
-    if all(task.metrics["truncated"].value == 0.0 for task in summary.tasks if "truncated" in task.metrics):
+    if all(task.metrics["truncated"].value == 0.0 for task in summary.all_tasks if "truncated" in task.metrics):
         return ""
     if summary.manifest.truncation_policy == "fail":
         return (
@@ -1081,6 +1087,7 @@ def _spec(suite: str, task: str) -> suites.TasksetSpec | None:
     refused to render those numbers would be destroying the record to protect a
     footnote.
     """
+    task = suites.COMPOSITE_TASKSETS.get(task, (task,))[0]
     try:
         return suites.taskset(suite, task)
     except ValueError:
